@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نتيجة الطلاب</title>
+  <!-- مكتبة Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: #f3f4f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
+    .card { background: #ffffff; padding: 30px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); width: 100%; max-width: 420px; text-align: center; }
+    h2 { color: #1f2937; margin-bottom: 24px; font-size: 22px; }
+    .input-group { margin-bottom: 16px; }
+    input { width: 100%; padding: 14px; border: 2px solid #e5e7eb; border-radius: 10px; font-size: 16px; outline: none; text-align: center; transition: 0.3s; }
+    input:focus { border-color: #2563eb; }
+    button { width: 100%; padding: 14px; background-color: #2563eb; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+    button:hover { background-color: #1d4ed8; }
+    .result-box { margin-top: 20px; padding: 16px; border-radius: 10px; display: none; text-align: right; }
+    .success { background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .error { background-color: #fef2f2; border: 1px solid #fecaca; color: #991b1b; text-align: center; }
+    .result-item { margin: 10px 0; font-size: 17px; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>الاستعلام عن النتيجة</h2>
+  <div class="input-group">
+    <input type="text" id="seatNumber" placeholder="أدخل رقم الجلوس">
+  </div>
+  <button onclick="searchResult()">عرض النتيجة</button>
+
+  <div id="resultBox" class="result-box"></div>
+</div>
+
+<script>
+  // ضع بيانات Supabase الخاصة بك هنا
+  const SUPABASE_URL = 'https://tcnzwpzalxmlvvvxxesp.supabase.co/rest/v1/';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjbnp3cHphbHhtbHZ2dnh4ZXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNTIyODQsImV4cCI6MjEwMDgyODI4NH0.sz5c9v9yhOm-fE7HNyKoJeFbiNAtBlA9k6NKkSBW93c';
+
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  async function searchResult() {
+    const seatNo = document.getElementById('seatNumber').value.trim();
+    const resultBox = document.getElementById('resultBox');
+
+    if (!seatNo) {
+      resultBox.className = 'result-box error';
+      resultBox.style.display = 'block';
+      resultBox.innerText = 'يرجى إدخال رقم الجلوس أولاً.';
+      return;
+    }
+
+    resultBox.style.display = 'block';
+    resultBox.className = 'result-box';
+    resultBox.style.backgroundColor = '#f3f4f6';
+    resultBox.style.color = '#4b5563';
+    resultBox.innerText = 'جاري البحث...';
+
+    try {
+      // الاستعلام من جدول students حيث العمود seat_no يساوي رقم الجلوس المدخل
+      const { data, error } = await supabaseClient
+  .from('students')
+  .select('arabic_name, total_degree')
+  .eq('seating_no', seatNo)
+  .maybeSingle();
+
+if (error || !data) {
+  resultBox.className = 'result-box error';
+  resultBox.innerText = 'لم يتم العثور على نتيجة لهذا الرقم.';
+} else {
+  resultBox.className = 'result-box success';
+  resultBox.innerHTML = `
+    <div class="result-item"><strong>اسم الطالب:</strong> ${data.arabic_name}</div>
+    <div class="result-item"><strong>المجموع:</strong> ${data.total_degree}</div>
+  `;
+}
+    } catch (err) {
+      resultBox.className = 'result-box error';
+      resultBox.innerText = 'حدث خطأ في الاتصال، حاول مرة أخرى.';
+    }
+  }
+</script>
+
+</body>
+</html>
