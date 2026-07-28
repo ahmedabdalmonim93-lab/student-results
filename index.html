@@ -10,25 +10,50 @@
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { background-color: #f3f4f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
-    .card { background: #ffffff; padding: 30px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); width: 100%; max-width: 420px; text-align: center; }
-    h2 { color: #1f2937; margin-bottom: 24px; font-size: 22px; }
+    .card { background: #ffffff; padding: 30px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); width: 100%; max-width: 500px; text-align: center; }
+    h2 { color: #1f2937; margin-bottom: 20px; font-size: 22px; }
+    
+    /* أزرار اختيار نوع البحث */
+    .search-type { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; }
+    .search-type label { cursor: pointer; font-weight: bold; color: #4b5563; font-size: 15px; display: flex; align-items: center; gap: 5px; }
+    .search-type input[type="radio"] { accent-color: #2563eb; width: 18px; height: 18px; cursor: pointer; }
+
     .input-group { margin-bottom: 16px; }
-    input { width: 100%; padding: 14px; border: 2px solid #e5e7eb; border-radius: 10px; font-size: 16px; outline: none; text-align: center; transition: 0.3s; }
-    input:focus { border-color: #2563eb; }
+    input[type="text"] { width: 100%; padding: 14px; border: 2px solid #e5e7eb; border-radius: 10px; font-size: 16px; outline: none; text-align: center; transition: 0.3s; }
+    input[type="text"]:focus { border-color: #2563eb; }
     button { width: 100%; padding: 14px; background-color: #2563eb; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; }
     button:hover { background-color: #1d4ed8; }
-    .result-box { margin-top: 20px; padding: 16px; border-radius: 10px; display: none; text-align: right; }
-    .success { background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
-    .error { background-color: #fef2f2; border: 1px solid #fecaca; color: #991b1b; text-align: center; }
-    .result-item { margin: 10px 0; font-size: 17px; }
+    
+    .result-box { margin-top: 20px; text-align: right; }
+    .error { background-color: #fef2f2; border: 1px solid #fecaca; color: #991b1b; text-align: center; padding: 15px; border-radius: 10px; }
+    .loading { background-color: #f3f4f6; color: #4b5563; text-align: center; padding: 15px; border-radius: 10px; }
+    
+    /* كروت النتيجة */
+    .student-card { background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+    .student-card:last-child { margin-bottom: 0; }
+    .result-item { margin: 6px 0; font-size: 16px; color: #065f46; }
+    .result-item strong { color: #044e37; }
   </style>
 </head>
 <body>
 
 <div class="card">
   <h2>الاستعلام عن النتيجة</h2>
+  
+  <!-- خيارات طريقة البحث -->
+  <div class="search-type">
+    <label>
+      <input type="radio" name="searchType" value="seat" checked onchange="updatePlaceholder()">
+      برقم الجلوس
+    </label>
+    <label>
+      <input type="radio" name="searchType" value="name" onchange="updatePlaceholder()">
+      باسم الطالب
+    </label>
+  </div>
+
   <div class="input-group">
-    <input type="text" id="seatNumber" placeholder="أدخل رقم الجلوس">
+    <input type="text" id="searchInput" placeholder="أدخل رقم الجلوس">
   </div>
   <button onclick="searchResult()">عرض النتيجة</button>
 
@@ -37,49 +62,80 @@
 
 <script>
   // ضع بيانات Supabase الخاصة بك هنا
-  const SUPABASE_URL = 'https://tcnzwpzalxmlvvvxxesp.supabase.co';
+  const SUPABASE_URL = 'https://tcnzwpzalxmlvvvxxesp.supabase.co'; 
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjbnp3cHphbHhtbHZ2dnh4ZXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNTIyODQsImV4cCI6MjEwMDgyODI4NH0.sz5c9v9yhOm-fE7HNyKoJeFbiNAtBlA9k6NKkSBW93c';
 
   const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+  // تغيير نص الخانة حسب نوع البحث المختار
+  function updatePlaceholder() {
+    const searchType = document.querySelector('input[name="searchType"]:checked').value;
+    const inputField = document.getElementById('searchInput');
+    if (searchType === 'seat') {
+      inputField.placeholder = 'أدخل رقم الجلوس';
+    } else {
+      inputField.placeholder = 'أدخل اسم الطالب (أو جزء منه)';
+    }
+  }
+
   async function searchResult() {
-    const seatNo = document.getElementById('seatNumber').value.trim();
+    const queryVal = document.getElementById('searchInput').value.trim();
+    const searchType = document.querySelector('input[name="searchType"]:checked').value;
     const resultBox = document.getElementById('resultBox');
 
-    if (!seatNo) {
-      resultBox.className = 'result-box error';
-      resultBox.style.display = 'block';
-      resultBox.innerText = 'يرجى إدخال رقم الجلوس أولاً.';
+    if (!queryVal) {
+      resultBox.innerHTML = `<div class="error">يرجى إدخال ${searchType === 'seat' ? 'رقم الجلوس' : 'اسم الطالب'} أولاً.</div>`;
       return;
     }
 
-    resultBox.style.display = 'block';
-    resultBox.className = 'result-box';
-    resultBox.style.backgroundColor = '#f3f4f6';
-    resultBox.style.color = '#4b5563';
-    resultBox.innerText = 'جاري البحث...';
+    // تقييد البحث بالاسم بحيث لا يقل عن حرفين لتجنب نتائج ضخمة جداً
+    if (searchType === 'name' && queryVal.length < 2) {
+      resultBox.innerHTML = `<div class="error">يرجى كتابة حرفين على الأقل للبحث بالاسم.</div>`;
+      return;
+    }
+
+    resultBox.innerHTML = `<div class="loading">جاري البحث...</div>`;
 
     try {
-      // الاستعلام من جدول students حيث العمود seat_no يساوي رقم الجلوس المدخل
-      const { data, error } = await supabaseClient
-  .from('students')
-  .select('arabic_name, total_degree')
-  .eq('seating_no', seatNo)
-  .maybeSingle();
+      let query = supabaseClient.from('students').select('seating_no, arabic_name, total_degree, student_case_desc');
 
-if (error || !data) {
-  resultBox.className = 'result-box error';
-  resultBox.innerText = 'لم يتم العثور على نتيجة لهذا الرقم.';
-} else {
-  resultBox.className = 'result-box success';
-  resultBox.innerHTML = `
-    <div class="result-item"><strong>اسم الطالب:</strong> ${data.arabic_name}</div>
-    <div class="result-item"><strong>المجموع:</strong> ${data.total_degree}</div>
-  `;
-}
+      if (searchType === 'seat') {
+        // بحث مباشر برقم الجلوس
+        query = query.eq('seating_no', queryVal);
+      } else {
+        // بحث بالاسم (يشمل البحث عن الأجزاء المطابقة حتى 20 نتيجة)
+        query = query.ilike('arabic_name', `%${queryVal}%`).limit(20);
+      }
+
+      const { data, error } = await query;
+
+      if (error) {
+        resultBox.innerHTML = `<div class="error">حدث خطأ أثناء البحث: ${error.message}</div>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        resultBox.innerHTML = `<div class="error">لم يتم العثور على أي نتيجة مطابقة.</div>`;
+        return;
+      }
+
+      // عرض النتائج
+      let htmlOutput = '';
+      data.forEach(student => {
+        htmlOutput += `
+          <div class="student-card">
+            <div class="result-item"><strong>رقم الجلوس:</strong> ${student.seating_no}</div>
+            <div class="result-item"><strong>اسم الطالب:</strong> ${student.arabic_name}</div>
+            <div class="result-item"><strong>المجموع:</strong> ${student.total_degree}</div>
+            <div class="result-item"><strong>الحالة:</strong> ${student.student_case_desc || 'غير محدد'}</div>
+          </div>
+        `;
+      });
+
+      resultBox.innerHTML = htmlOutput;
+
     } catch (err) {
-      resultBox.className = 'result-box error';
-      resultBox.innerText = 'حدث خطأ في الاتصال، حاول مرة أخرى.';
+      resultBox.innerHTML = `<div class="error">حدث خطأ غير متوقع: ${err.message}</div>`;
     }
   }
 </script>
